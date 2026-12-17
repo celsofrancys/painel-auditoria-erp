@@ -1,0 +1,1717 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Auditoria & Dados ERP — Painel SQL</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class'
+        };
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Faixa de Destaque Superior -->
+    <div class="h-1.5 w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-500"></div>
+
+    <!-- Cabeçalho Superior -->
+    <header class="bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200/90 dark:border-slate-800 sticky top-0 z-20 shadow-2xs transition-colors">
+        <div class="max-w-6xl mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center font-extrabold text-sm tracking-wider shadow-md shadow-blue-600/20">
+                    SQL
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+                            Painel de Auditoria ERP
+                        </h1>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/70">
+                            SQLite WASM
+                        </span>
+                        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                            Banco Ativo
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Conferência relacional, integridade de dados, governança e SQL real no navegador
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Botão com Ícone de Perfil + Menu Suspenso de Seleção -->
+                <div class="relative" id="profile-menu-wrapper">
+                    <button onclick="toggleProfileMenu(event)" id="btn-profile-menu" type="button"
+                        aria-label="Selecionar perfil do auditor"
+                        title="Selecionar perfil e alçada"
+                        class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 transition cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        <span id="current-profile-label">Auditor Jr.</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+
+                    <div id="profile-dropdown"
+                        class="hidden absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-1.5 z-30 text-xs space-y-1">
+                        <div class="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Selecionar Perfil de Atuação
+                        </div>
+
+                        <button onclick="selectAuditorProfile('Auditor Jr.')" id="profile-opt-Auditor Jr." type="button"
+                            class="w-full p-2.5 rounded-xl text-left flex items-start justify-between gap-2 transition cursor-pointer">
+                            <div>
+                                <div class="font-bold text-slate-900 dark:text-white">Auditor Jr.</div>
+                                <div class="text-[11px] text-slate-500 dark:text-slate-400">Corrige divergências • Sem estorno</div>
+                            </div>
+                            <span class="profile-check text-blue-600 dark:text-blue-400 font-bold">✓</span>
+                        </button>
+
+                        <button onclick="selectAuditorProfile('Analista Fiscal')" id="profile-opt-Analista Fiscal" type="button"
+                            class="w-full p-2.5 rounded-xl text-left flex items-start justify-between gap-2 transition cursor-pointer">
+                            <div>
+                                <div class="font-bold text-slate-900 dark:text-white">Analista Fiscal</div>
+                                <div class="text-[11px] text-slate-500 dark:text-slate-400">Libera estorno com justificativa</div>
+                            </div>
+                            <span class="profile-check hidden text-blue-600 dark:text-blue-400 font-bold">✓</span>
+                        </button>
+
+                        <button onclick="selectAuditorProfile('Gestor ERP')" id="profile-opt-Gestor ERP" type="button"
+                            class="w-full p-2.5 rounded-xl text-left flex items-start justify-between gap-2 transition cursor-pointer">
+                            <div>
+                                <div class="font-bold text-slate-900 dark:text-white">Gestor ERP</div>
+                                <div class="text-[11px] text-slate-500 dark:text-slate-400">Alçada completa de auditoria</div>
+                            </div>
+                            <span class="profile-check hidden text-blue-600 dark:text-blue-400 font-bold">✓</span>
+                        </button>
+                    </div>
+                </div>
+
+                <button onclick="openNewOrderModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+                    + Novo Pedido
+                </button>
+                <button onclick="simulateErrorScenario()" title="Injeta um pedido com erro (cliente inativo + desconto alto) e abre a auditoria"
+                    class="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-300/80 dark:border-amber-700/80 text-amber-700 dark:text-amber-300 text-xs font-semibold transition cursor-pointer">
+                    ⚡ Simular Erro
+                </button>
+
+                <!-- Menu Suspenso: Ferramentas de Dados (Parecer, Backup, Importar, Restaurar) -->
+                <div class="relative" id="data-menu-wrapper">
+                    <button onclick="toggleDataMenu(event)" id="btn-data-menu" type="button"
+                        aria-label="Mais ações de dados e backup"
+                        title="Parecer, backup e restauração"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer">
+                        <span>⋯ Dados</span>
+                    </button>
+
+                    <div id="data-dropdown"
+                        class="hidden absolute right-0 mt-2 w-52 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl p-1.5 z-30 text-xs space-y-0.5">
+                        <button onclick="downloadAuditReport(); closeDataMenu();" type="button"
+                            class="w-full px-3 py-2 rounded-xl text-left flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium cursor-pointer">
+                            <span>📄</span>
+                            <span>Baixar Parecer (.txt)</span>
+                        </button>
+                        <button onclick="exportSnapshot(); closeDataMenu();" type="button"
+                            class="w-full px-3 py-2 rounded-xl text-left flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium cursor-pointer">
+                            <span>↓</span>
+                            <span>Exportar Backup (.json)</span>
+                        </button>
+                        <button onclick="document.getElementById('import-snapshot-input').click(); closeDataMenu();" type="button"
+                            class="w-full px-3 py-2 rounded-xl text-left flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium cursor-pointer">
+                            <span>↑</span>
+                            <span>Importar Backup (.json)</span>
+                        </button>
+                        <div class="my-1 border-t border-slate-100 dark:border-slate-800"></div>
+                        <button onclick="requestRestoreDatabase(); closeDataMenu();" type="button"
+                            class="w-full px-3 py-2 rounded-xl text-left flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-rose-600 dark:text-rose-400 font-semibold cursor-pointer">
+                            <span>↺</span>
+                            <span>Restaurar Banco Padrão</span>
+                        </button>
+                    </div>
+                </div>
+                <input type="file" id="import-snapshot-input" accept=".json" onchange="importSnapshot(event)" class="hidden" />
+
+                <!-- Botão Apenas Ícone com Giro Suave -->
+                <button onclick="toggleTheme()" id="btn-theme" type="button"
+                    aria-label="Alternar tema"
+                    title="Alternar tema"
+                    class="relative w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-2xs transition-colors duration-200 cursor-pointer overflow-hidden">
+                    <svg id="icon-moon" xmlns="http://www.w3.org/2000/svg"
+                        class="w-4 h-4 text-indigo-600 fill-current absolute transition-all duration-500 ease-out rotate-0 scale-100 opacity-100"
+                        viewBox="0 0 24 24">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                    <svg id="icon-sun" xmlns="http://www.w3.org/2000/svg"
+                        class="w-4 h-4 text-amber-400 fill-none stroke-current absolute transition-all duration-500 ease-out -rotate-180 scale-0 opacity-0"
+                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="4"></circle>
+                        <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="max-w-6xl w-full mx-auto px-5 py-7 space-y-6 flex-1">
+
+        <!-- Cartões de Resumo -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Vendas Pagas</p>
+                    <p id="card-total" class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">R$ 0,00</p>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg">💰</div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Divergências & Descontos</p>
+                    <p id="card-erros" class="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1">0 pedidos</p>
+                    <p id="card-valor-risco" class="text-[11px] font-semibold text-amber-700/90 dark:text-amber-300/90 mt-0.5">R$ 0,00 em risco</p>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg">⚠️</div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Saúde dos Dados</p>
+                    <p id="card-qualidade" class="text-2xl font-extrabold text-rose-600 dark:text-rose-400 mt-1">0 falhas</p>
+                    <p id="card-health-score" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">—</p>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-rose-50 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center text-lg">🛡️</div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Logs de Auditoria</p>
+                    <p id="card-logs" class="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1">0 ações</p>
+                    <button onclick="requestClearAuditLogs()" class="text-[11px] font-semibold text-slate-400 hover:text-rose-500 transition cursor-pointer mt-0.5">
+                        Limpar histórico
+                    </button>
+                </div>
+                <div class="w-11 h-11 rounded-2xl bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center text-lg">🧾</div>
+            </div>
+        </section>
+
+        <!-- Filtros Rápidos + SQL + Estrutura -->
+        <section class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900 dark:text-white">Consultas e Conferências do Banco</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Escolha uma visão abaixo para analisar os dados ou testar ações de auditoria</p>
+                </div>
+                <div class="flex items-center gap-4">
+                    <button onclick="toggleSchemaBox()" id="btn-toggle-schema" class="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 underline cursor-pointer">
+                        Ver estrutura das tabelas
+                    </button>
+                    <button onclick="toggleSqlBox()" id="btn-toggle-sql" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 underline cursor-pointer">
+                        Mostrar código SQL
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5" id="filter-buttons"></div>
+
+            <!-- Estrutura Relacional (DER Rápido com 4 Tabelas + Restrições e Índices) -->
+            <div id="schema-drawer" class="hidden pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
+                    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                        <p class="font-bold text-blue-600 dark:text-blue-400 mb-1.5">clientes</p>
+                        <p class="text-slate-600 dark:text-slate-300">🔑 id (INT PK)</p>
+                        <p class="text-slate-600 dark:text-slate-300">• nome, cidade, status</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                        <p class="font-bold text-purple-600 dark:text-purple-400 mb-1.5">produtos</p>
+                        <p class="text-slate-600 dark:text-slate-300">🔑 id (INT PK)</p>
+                        <p class="text-slate-600 dark:text-slate-300">• nome, categoria, preco_tabela</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                        <p class="font-bold text-emerald-600 dark:text-emerald-400 mb-1.5">pedidos</p>
+                        <p class="text-slate-600 dark:text-slate-300">🔑 id (PK) | 🔗 produto_id (FK)</p>
+                        <p class="text-slate-600 dark:text-slate-300">• cliente_id*, data, quantidade, valor_cobrado, situacao</p>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                        <p class="font-bold text-amber-600 dark:text-amber-400 mb-1.5">logs_auditoria</p>
+                        <p class="text-slate-600 dark:text-slate-300">🔑 id (INT PK) | 🔗 pedido_id</p>
+                        <p class="text-slate-600 dark:text-slate-300">• data_hora, auditor, acao, detalhe</p>
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <strong>*Nota de modelagem:</strong> <code class="font-mono">cliente_id</code> foi mantido sem trava rígida de FK em <code class="font-mono">pedidos</code> propositalmente para simular cenários de auditoria retroativa (como o pedido #107 com cliente órfão ID 99). Em produção, o bloqueio preventivo na origem pode ser feito com <code class="font-mono">FOREIGN KEY</code> ou <code class="font-mono">TRIGGER</code>. Índices ativos: <code class="font-mono">idx_pedidos_cliente</code> e <code class="font-mono">idx_pedidos_produto</code>.
+                </p>
+            </div>
+
+            <!-- Editor SQL Opcional com Scripts Prontos, TRIGGER, EXPLAIN e Histórico -->
+            <div id="sql-drawer" class="hidden pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mr-1">Exemplos SQL:</span>
+                        <button onclick="loadSampleSql('join')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-mono text-slate-700 dark:text-slate-300 cursor-pointer">LEFT JOIN</button>
+                        <button onclick="loadSampleSql('groupby')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-mono text-slate-700 dark:text-slate-300 cursor-pointer">GROUP BY</button>
+                        <button onclick="loadSampleSql('discount')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-mono text-slate-700 dark:text-slate-300 cursor-pointer">DESCONTO &gt; 15%</button>
+                        <button onclick="loadSampleSql('trigger')" title="Demonstra TRIGGER BEFORE INSERT para bloquear pedidos de clientes inativos" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-mono text-indigo-700 dark:text-indigo-300 cursor-pointer">TRIGGER SQL</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="runExplainPlan()" title="Mostra o plano de execução e o uso de índices no SQLite" class="px-3 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 border border-indigo-200/80 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-semibold cursor-pointer">
+                            🔍 EXPLAIN Plan
+                        </button>
+                        <button onclick="copySqlCode()" id="btn-copy-sql" class="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer">
+                            📋 Copiar SQL
+                        </button>
+                        <button onclick="executeCustomSql()" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">
+                            ▶ Rodar SQL
+                        </button>
+                    </div>
+                </div>
+                <textarea id="sql-input" rows="5" spellcheck="false"
+                    class="w-full rounded-xl bg-slate-950 text-emerald-300 font-mono text-xs p-3.5 border border-slate-800 focus:outline-none"></textarea>
+
+                <!-- Histórico de Consultas SQL -->
+                <div id="sql-history-wrapper" class="hidden pt-1">
+                    <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Histórico recente da sessão (clique para recarregar):</p>
+                    <div id="sql-history-list" class="flex flex-wrap gap-1.5"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Tabela + Gráficos Alternáveis -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <section class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 id="table-title" class="text-sm font-bold text-slate-900 dark:text-white">Carregando...</h3>
+                        <p id="table-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Aguarde um instante</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btn-clear-filters" onclick="clearTableFilters()" type="button"
+                            class="hidden px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold transition cursor-pointer">
+                            Limpar filtros
+                        </button>
+                        <select id="status-filter" onchange="filterTableDisplay()"
+                            class="hidden px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500 cursor-pointer">
+                            <option value="">Todas situações</option>
+                            <option value="Pago">Pago</option>
+                            <option value="Pendente">Pendente</option>
+                            <option value="Estornado">Estornado</option>
+                        </select>
+                        <input type="text" id="search-input" oninput="filterTableDisplay()" placeholder="Filtrar na tabela..."
+                            class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500" />
+                        <button onclick="downloadCsv()" class="px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer shrink-0">
+                            ⬇ CSV
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto" id="table-wrapper"></div>
+            </section>
+
+            <!-- Card de Gráficos com Ícone de Filtro e Menu Suspenso -->
+            <aside class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm p-5 flex flex-col justify-between space-y-4">
+                <div>
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <select id="chart-metric" onchange="renderChart()"
+                                class="text-sm font-bold bg-transparent text-slate-900 dark:text-white focus:outline-none cursor-pointer">
+                                <option value="revenue">Receita por Cliente (Pago)</option>
+                                <option value="status">Pedidos por Situação</option>
+                            </select>
+                            <p id="chart-hover-info" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                Passe o cursor ou veja a distribuição
+                            </p>
+                        </div>
+
+                        <!-- Botão de Filtro (Ícone) com Menu Suspenso -->
+                        <div class="relative shrink-0" id="chart-filter-wrapper">
+                            <button onclick="toggleChartMenu(event)" id="btn-chart-filter" type="button"
+                                aria-label="Escolher tipo de gráfico"
+                                title="Tipo de gráfico"
+                                class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                                </svg>
+                            </button>
+
+                            <div id="chart-filter-menu"
+                                class="hidden absolute right-0 mt-2 w-40 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg p-1.5 z-30 text-xs font-medium space-y-0.5">
+                                <button onclick="selectChartType('bar')" id="menu-opt-bar" type="button"
+                                    class="w-full px-2.5 py-2 rounded-lg text-left flex items-center justify-between bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-semibold cursor-pointer">
+                                    <span class="inline-flex items-center gap-2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <line x1="18" y1="20" x2="18" y2="10"></line>
+                                            <line x1="12" y1="20" x2="12" y2="4"></line>
+                                            <line x1="6" y1="20" x2="6" y2="14"></line>
+                                        </svg>
+                                        <span>Barras</span>
+                                    </span>
+                                    <span class="check-dot text-[11px]">✓</span>
+                                </button>
+                                <button onclick="selectChartType('pie')" id="menu-opt-pie" type="button"
+                                    class="w-full px-2.5 py-2 rounded-lg text-left flex items-center justify-between hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">
+                                    <span class="inline-flex items-center gap-2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+                                            <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+                                        </svg>
+                                        <span>Pizza</span>
+                                    </span>
+                                    <span class="check-dot hidden text-[11px]">✓</span>
+                                </button>
+                                <button onclick="selectChartType('donut')" id="menu-opt-donut" type="button"
+                                    class="w-full px-2.5 py-2 rounded-lg text-left flex items-center justify-between hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer">
+                                    <span class="inline-flex items-center gap-2">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <circle cx="12" cy="12" r="9"></circle>
+                                            <circle cx="12" cy="12" r="3.5"></circle>
+                                        </svg>
+                                        <span>Rosca</span>
+                                    </span>
+                                    <span class="check-dot hidden text-[11px]">✓</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="chart-container" class="mt-4"></div>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <strong class="text-slate-800 dark:text-slate-200">Nota técnica:</strong> SQLite WebAssembly (<code class="font-mono">sql.js</code>) com <code class="font-mono">FOREIGN KEY</code>, <code class="font-mono">CHECK</code>, <code class="font-mono">CREATE INDEX</code>, <code class="font-mono">TRIGGER</code>, <code class="font-mono">EXPLAIN QUERY PLAN</code>, menu de perfil com alçada, trilha Antes/Depois, parecer e backup em <code class="font-mono">.json</code>.
+                </div>
+            </aside>
+        </div>
+
+    </main>
+
+    <!-- Modal: Simular Novo Pedido (INSERT SQL) com Validação Prévia -->
+    <div id="modal-order" class="hidden fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900 dark:text-white">Registrar Novo Pedido (INSERT)</h3>
+                <button onclick="closeNewOrderModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-sm font-bold cursor-pointer">✕</button>
+            </div>
+            <div class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Cliente</label>
+                    <select id="new-cliente" onchange="updateOrderPreviewWarning()" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 text-slate-800 dark:text-slate-100">
+                        <option value="1">1 — Hospital São Lucas (Ativo)</option>
+                        <option value="2">2 — Clínica Vida & Saúde (Ativo)</option>
+                        <option value="3">3 — Grupo Atlântico (Ativo)</option>
+                        <option value="4">4 — Farma Nordeste (Ativo)</option>
+                        <option value="5">5 — Construtora Horizonte (Inativo — Simular Alerta)</option>
+                        <option value="99">99 — Cliente Inexistente (Simular Órfão)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Produto (Tabela produtos)</label>
+                    <select id="new-produto" onchange="syncProductPrice()" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 text-slate-800 dark:text-slate-100">
+                        <option value="1" data-price="4500">1 — Sistema ERP Clínico (Tabela: R$ 4.500,00)</option>
+                        <option value="2" data-price="3000">2 — Módulo de Faturamento (Tabela: R$ 3.000,00)</option>
+                        <option value="3" data-price="12000">3 — Servidor Dedicado (Tabela: R$ 12.000,00)</option>
+                        <option value="4" data-price="1900">4 — Suporte & Backup SQL (Tabela: R$ 1.900,00)</option>
+                        <option value="5" data-price="3500">5 — Painel de Indicadores (Tabela: R$ 3.500,00)</option>
+                        <option value="6" data-price="950">6 — Licença Extra Usuário (Tabela: R$ 950,00)</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Quantidade</label>
+                        <input id="new-qtd" type="number" min="1" value="1" onchange="syncProductPrice()" oninput="updateOrderPreviewWarning()"
+                            class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 text-slate-800 dark:text-slate-100" />
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Valor Cobrado (R$)</label>
+                        <input id="new-cobrado" type="number" step="0.01" value="4500" oninput="updateOrderPreviewWarning()"
+                            class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 text-slate-800 dark:text-slate-100" />
+                    </div>
+                </div>
+                <div id="order-preview-warning" class="hidden p-3 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed"></div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeNewOrderModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer">
+                    Cancelar
+                </button>
+                <button onclick="insertNewOrder()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">
+                    Salvar no Banco
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Justificativa de Auditoria (Corrigir / Estornar / Reatribuir) -->
+    <div id="modal-audit-reason" class="hidden fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="reason-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Confirmar Ação Auditada</h3>
+                <button onclick="closeReasonModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-sm font-bold cursor-pointer">✕</button>
+            </div>
+            <p id="reason-modal-desc" class="text-xs text-slate-500 dark:text-slate-400"></p>
+            <div id="reassign-field-wrapper" class="hidden text-xs">
+                <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Novo Cliente Ativo</label>
+                <select id="reassign-cliente" class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 text-slate-800 dark:text-slate-100">
+                    <option value="1">1 — Hospital São Lucas</option>
+                    <option value="2">2 — Clínica Vida & Saúde</option>
+                    <option value="3">3 — Grupo Atlântico</option>
+                    <option value="4">4 — Farma Nordeste</option>
+                </select>
+            </div>
+            <div class="space-y-2 text-xs">
+                <label class="block font-semibold text-slate-600 dark:text-slate-300">Motivo / Justificativa</label>
+                <input id="reason-input" type="text" placeholder="Ex.: Erro de digitação no faturamento"
+                    class="w-full rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-blue-500" />
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                    <button type="button" onclick="setReasonPreset('Ajustado conforme tabela oficial')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">Tabela oficial</button>
+                    <button type="button" onclick="setReasonPreset('Aprovado pela gerência financeira')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">Aprovado gerência</button>
+                    <button type="button" onclick="setReasonPreset('Cadastro saneado após conferência')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">Cadastro saneado</button>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeReasonModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer">
+                    Cancelar
+                </button>
+                <button onclick="confirmPendingAuditAction()" id="reason-confirm-btn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Confirmação de Ação Destrutiva (Restaurar Banco / Limpar Logs) -->
+    <div id="modal-confirm-destructive" class="hidden fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="destructive-modal-title" class="text-base font-bold text-slate-900 dark:text-white">Confirmar Ação</h3>
+                <button onclick="closeDestructiveModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-sm font-bold cursor-pointer">✕</button>
+            </div>
+            <p id="destructive-modal-desc" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeDestructiveModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer">
+                    Cancelar
+                </button>
+                <button onclick="confirmDestructiveAction()" id="destructive-confirm-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notificação Toast Flutuante -->
+    <div id="toast-banner" class="hidden fixed bottom-5 right-5 z-40 max-w-sm px-4 py-3 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium shadow-xl border border-slate-700/80 flex items-center gap-2.5 transition-all">
+        <span id="toast-icon">✓</span>
+        <span id="toast-message"></span>
+    </div>
+
+    <!-- Rodapé com Direitos Autorais e LinkedIn -->
+    <footer class="bg-white dark:bg-slate-900 border-t border-slate-200/90 dark:border-slate-800 mt-8 transition-colors">
+        <div class="max-w-6xl mx-auto px-5 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+            <div class="text-center sm:text-left space-y-1">
+                <p class="font-semibold text-slate-800 dark:text-slate-200">
+                    © 2026 Celso Francys — Todos os direitos reservados.
+                </p>
+                <p class="text-[11px] text-slate-400 dark:text-slate-500">
+                    Projeto de portfólio em Banco de Dados, SQL e Auditoria de Dados • Dados fictícios para demonstração técnica.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <a href="https://www.linkedin.com/in/celsofrancys/" target="_blank" rel="noopener noreferrer"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/70 hover:bg-blue-100 dark:hover:bg-blue-900/70 text-blue-700 dark:text-blue-300 font-semibold border border-blue-200/80 dark:border-blue-800/70 transition">
+                    <span>LinkedIn: Celso Francys</span>
+                    <span>↗</span>
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const STORAGE_KEY = "auditoria_erp_sqlite_v9";
+        let db = null;
+        let currentRows = [];
+        let currentCols = [];
+        let activeFilter = 0;
+        let currentActionMode = "fix";
+        let chartType = "bar";
+        let pendingAuditAction = null;
+        let pendingDestructiveAction = null;
+        let toastTimer = null;
+        let sqlHistory = [];
+        let sortState = { colIndex: null, asc: true };
+        let currentProfile = "Auditor Jr.";
+
+        const chartColors = [
+            "#2563eb",
+            "#10b981",
+            "#6366f1",
+            "#f59e0b",
+            "#ec4899"
+        ];
+
+        const initialSql = `
+            CREATE TABLE clientes (
+                id INTEGER PRIMARY KEY,
+                nome TEXT NOT NULL,
+                cidade TEXT NOT NULL,
+                status TEXT NOT NULL CHECK (status IN ('Ativo', 'Inativo'))
+            );
+
+            CREATE TABLE produtos (
+                id INTEGER PRIMARY KEY,
+                nome TEXT NOT NULL,
+                categoria TEXT NOT NULL,
+                preco_tabela REAL NOT NULL CHECK (preco_tabela >= 0)
+            );
+
+            CREATE TABLE pedidos (
+                id INTEGER PRIMARY KEY,
+                cliente_id INTEGER,
+                produto_id INTEGER REFERENCES produtos(id),
+                data TEXT NOT NULL,
+                quantidade INTEGER NOT NULL DEFAULT 1 CHECK (quantidade > 0),
+                valor_cobrado REAL NOT NULL CHECK (valor_cobrado >= 0),
+                situacao TEXT NOT NULL
+            );
+
+            CREATE TABLE logs_auditoria (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pedido_id INTEGER,
+                data_hora TEXT NOT NULL,
+                auditor TEXT NOT NULL,
+                acao TEXT NOT NULL,
+                detalhe TEXT NOT NULL
+            );
+
+            CREATE INDEX idx_pedidos_cliente ON pedidos(cliente_id);
+            CREATE INDEX idx_pedidos_produto ON pedidos(produto_id);
+
+            INSERT INTO clientes VALUES
+            (1, 'Hospital São Lucas', 'São Luís - MA', 'Ativo'),
+            (2, 'Clínica Vida & Saúde', 'São Luís - MA', 'Ativo'),
+            (3, 'Grupo Atlântico', 'São Paulo - SP', 'Ativo'),
+            (4, 'Farma Nordeste', 'Fortaleza - CE', 'Ativo'),
+            (5, 'Construtora Horizonte', 'Imperatriz - MA', 'Inativo');
+
+            INSERT INTO produtos VALUES
+            (1, 'Sistema ERP Clínico', 'Licença', 4500.00),
+            (2, 'Módulo de Faturamento', 'Módulo', 3000.00),
+            (3, 'Servidor Dedicado', 'Infraestrutura', 12000.00),
+            (4, 'Suporte & Backup SQL', 'Serviço', 1900.00),
+            (5, 'Painel de Indicadores', 'BI', 3500.00),
+            (6, 'Licença Extra Usuário', 'Licença', 950.00);
+
+            INSERT INTO pedidos VALUES
+            (101, 1, 1, '10/11/2026', 1, 4500.00, 'Pago'),
+            (102, 2, 2, '15/11/2026', 1, 2400.00, 'Pago'),
+            (103, 3, 3, '22/11/2026', 1, 12000.00, 'Pago'),
+            (104, 1, 4, '02/12/2026', 1, 1900.00, 'Pago'),
+            (105, 4, 5, '08/12/2026', 1, 3200.00, 'Pago'),
+            (106, 2, 6, '14/12/2026', 1, 950.00, 'Pendente'),
+            (107, 99, 4, '15/12/2026', 1, 1900.00, 'Pago'),
+            (108, 3, 4, '16/12/2026', 1, 0.00, 'Pago'),
+            (109, 5, 6, '16/12/2026', 1, 950.00, 'Pago'),
+            (110, 1, 4, '02/12/2026', 1, 1900.00, 'Pago');
+        `;
+
+        const views = [
+            {
+                label: "⚠️ Divergências",
+                desc: "Cobrado vs. tabela & desconto > 15%",
+                title: "Auditoria: Divergências de Cobrança e Descontos",
+                subtitle: "Compara valor_cobrado com preco_tabela * quantidade e destaca descontos acima de 15%.",
+                actionMode: "fix",
+                sql: `SELECT p.id AS Pedido, COALESCE(c.nome, 'Cliente Inexistente') AS Cliente, pr.nome AS Produto, p.quantidade AS Qtd, p.valor_cobrado AS Cobrado, ROUND(pr.preco_tabela * p.quantidade, 2) AS Tabela, ROUND(p.valor_cobrado - (pr.preco_tabela * p.quantidade), 2) AS Diferenca
+FROM pedidos p
+JOIN produtos pr ON pr.id = p.produto_id
+LEFT JOIN clientes c ON c.id = p.cliente_id
+WHERE ROUND(p.valor_cobrado, 2) <> ROUND(pr.preco_tabela * p.quantidade, 2);`
+            },
+            {
+                label: "🔁 Duplicidades",
+                desc: "Lançamentos repetidos no mesmo dia",
+                title: "Auditoria: Pedidos Duplicados",
+                subtitle: "Agrupa por cliente, produto, data e valor cobrado com HAVING COUNT(*) > 1.",
+                actionMode: "none",
+                sql: `SELECT COALESCE(c.nome, 'Cliente ID ' || p.cliente_id) AS Cliente, pr.nome AS Produto, p.data AS Data, p.valor_cobrado AS Valor, COUNT(*) AS Ocorrencias
+FROM pedidos p
+LEFT JOIN clientes c ON c.id = p.cliente_id
+JOIN produtos pr ON pr.id = p.produto_id
+GROUP BY p.cliente_id, p.produto_id, p.data, p.valor_cobrado
+HAVING COUNT(*) > 1;`
+            },
+            {
+                label: "🛡️ Qualidade Dados",
+                desc: "Órfãos, inativos, zerados e campos",
+                title: "Checagem de Integridade & Qualidade",
+                subtitle: "Detecta clientes órfãos (permite reatribuir), inativos, valores zerados ou campos vazios.",
+                actionMode: "reassign",
+                sql: `SELECT p.id AS Pedido, COALESCE(NULLIF(TRIM(c.nome), ''), 'SEM CLIENTE (ÓRFÃO)') AS Cliente, COALESCE(NULLIF(TRIM(pr.nome), ''), 'SEM PRODUTO') AS Produto, p.valor_cobrado AS Cobrado,
+CASE
+    WHEN c.id IS NULL THEN 'Cliente inexistente'
+    WHEN c.status = 'Inativo' THEN 'Cliente inativo'
+    WHEN p.valor_cobrado <= 0 THEN 'Valor zerado ou negativo'
+    WHEN p.quantidade < 1 THEN 'Quantidade inválida'
+    WHEN TRIM(p.data) = '' OR pr.id IS NULL THEN 'Campo obrigatório vazio'
+    ELSE 'OK'
+END AS Problema
+FROM pedidos p
+LEFT JOIN clientes c ON c.id = p.cliente_id
+LEFT JOIN produtos pr ON pr.id = p.produto_id
+WHERE c.id IS NULL OR c.status = 'Inativo' OR p.valor_cobrado <= 0 OR p.quantidade < 1 OR TRIM(p.data) = '' OR pr.id IS NULL;`
+            },
+            {
+                label: "📋 Todas Vendas",
+                desc: "Histórico completo com estorno",
+                title: "Histórico Geral de Vendas",
+                subtitle: "Estornar exige Analista Fiscal ou Gestor ERP. Clique nos cabeçalhos para ordenar.",
+                actionMode: "cancel",
+                sql: `SELECT p.id AS Pedido, p.data AS Data, COALESCE(c.nome, 'Não identificado') AS Cliente, pr.nome AS Produto, p.quantidade AS Qtd, p.valor_cobrado AS Valor, p.situacao AS Situacao
+FROM pedidos p
+LEFT JOIN clientes c ON c.id = p.cliente_id
+LEFT JOIN produtos pr ON pr.id = p.produto_id
+ORDER BY p.id DESC;`
+            },
+            {
+                label: "🏆 Ranking",
+                desc: "Receita paga por cliente",
+                title: "Ranking de Faturamento por Cliente",
+                subtitle: "Total pago agrupado por cliente.",
+                actionMode: "none",
+                sql: `SELECT c.nome AS Cliente, c.cidade AS Cidade, COUNT(p.id) AS Pedidos, SUM(p.valor_cobrado) AS Total_Pago
+FROM clientes c
+JOIN pedidos p ON p.cliente_id = c.id
+WHERE p.situacao = 'Pago'
+GROUP BY c.id, c.nome, c.cidade
+ORDER BY Total_Pago DESC;`
+            },
+            {
+                label: "🧾 Logs Auditoria",
+                desc: "Trilha Antes/Depois com perfil",
+                title: "Trilha de Auditoria (Audit Log)",
+                subtitle: "Histórico completo com data/hora, perfil responsável, comparativo Antes -> Depois e motivo.",
+                actionMode: "none",
+                sql: `SELECT id AS Log_ID, data_hora AS Data_Hora, auditor AS Auditor, pedido_id AS Pedido, acao AS Acao, detalhe AS Detalhe
+FROM logs_auditoria
+ORDER BY id DESC;`
+            }
+        ];
+
+        const sampleQueries = {
+            join: `SELECT p.id AS Pedido, COALESCE(c.nome, 'Sem Cliente') AS Cliente, pr.nome AS Produto, pr.categoria AS Categoria, p.valor_cobrado AS Valor
+FROM pedidos p
+LEFT JOIN clientes c ON c.id = p.cliente_id
+JOIN produtos pr ON pr.id = p.produto_id;`,
+            groupby: `SELECT pr.categoria AS Categoria, COUNT(p.id) AS Total_Pedidos, COALESCE(SUM(p.valor_cobrado), 0) AS Receita
+FROM produtos pr
+LEFT JOIN pedidos p ON p.produto_id = pr.id
+GROUP BY pr.categoria
+ORDER BY Receita DESC;`,
+            discount: `SELECT p.id AS Pedido, COALESCE(c.nome, 'Sem Cliente') AS Cliente, pr.nome AS Produto, p.valor_cobrado AS Cobrado, ROUND(pr.preco_tabela * p.quantidade, 2) AS Tabela, ROUND((1 - (p.valor_cobrado / NULLIF(pr.preco_tabela * p.quantidade, 0))) * 100, 1) AS Desconto_Pct
+FROM pedidos p
+JOIN produtos pr ON pr.id = p.produto_id
+LEFT JOIN clientes c ON c.id = p.cliente_id
+WHERE p.valor_cobrado > 0 AND p.valor_cobrado < (pr.preco_tabela * p.quantidade) * 0.85;`,
+            trigger: `CREATE TRIGGER IF NOT EXISTS trg_bloquear_cliente_inativo
+BEFORE INSERT ON pedidos
+WHEN EXISTS (SELECT 1 FROM clientes WHERE id = NEW.cliente_id AND status = 'Inativo')
+BEGIN
+    SELECT RAISE(ABORT, 'Bloqueado por TRIGGER: cliente esta Inativo.');
+END;
+
+SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger';`
+        };
+
+        function showToast(message, type = "info") {
+            const banner = document.getElementById("toast-banner");
+            const icon = document.getElementById("toast-icon");
+            const text = document.getElementById("toast-message");
+            if (!banner || !icon || !text) return;
+
+            icon.textContent = type === "error" ? "⚠️" : "✓";
+            text.textContent = message;
+            banner.classList.remove("hidden");
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                banner.classList.add("hidden");
+            }, 3200);
+        }
+
+        function closeAllPopovers() {
+            document.getElementById("chart-filter-menu")?.classList.add("hidden");
+            document.getElementById("profile-dropdown")?.classList.add("hidden");
+            document.getElementById("data-dropdown")?.classList.add("hidden");
+        }
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                closeNewOrderModal();
+                closeReasonModal();
+                closeDestructiveModal();
+                closeAllPopovers();
+            } else if (e.key === "Enter" && !document.getElementById("modal-audit-reason").classList.contains("hidden")) {
+                if (document.activeElement === document.getElementById("reason-input")) {
+                    e.preventDefault();
+                    confirmPendingAuditAction();
+                }
+            }
+        });
+
+        document.addEventListener("click", (e) => {
+            const chartWrapper = document.getElementById("chart-filter-wrapper");
+            if (chartWrapper && !chartWrapper.contains(e.target)) {
+                document.getElementById("chart-filter-menu")?.classList.add("hidden");
+            }
+
+            const profileWrapper = document.getElementById("profile-menu-wrapper");
+            if (profileWrapper && !profileWrapper.contains(e.target)) {
+                document.getElementById("profile-dropdown")?.classList.add("hidden");
+            }
+
+            const dataWrapper = document.getElementById("data-menu-wrapper");
+            if (dataWrapper && !dataWrapper.contains(e.target)) {
+                document.getElementById("data-dropdown")?.classList.add("hidden");
+            }
+        });
+
+        function toggleProfileMenu(event) {
+            event.stopPropagation();
+            const dropdown = document.getElementById("profile-dropdown");
+            const wasHidden = dropdown.classList.contains("hidden");
+            closeAllPopovers();
+            if (wasHidden) dropdown.classList.remove("hidden");
+        }
+
+        function toggleDataMenu(event) {
+            event.stopPropagation();
+            const dropdown = document.getElementById("data-dropdown");
+            const wasHidden = dropdown.classList.contains("hidden");
+            closeAllPopovers();
+            if (wasHidden) dropdown.classList.remove("hidden");
+        }
+
+        function closeDataMenu() {
+            document.getElementById("data-dropdown")?.classList.add("hidden");
+        }
+
+        function syncProfileUI() {
+            document.getElementById("current-profile-label").textContent = currentProfile;
+            ["Auditor Jr.", "Analista Fiscal", "Gestor ERP"].forEach(role => {
+                const btn = document.getElementById(`profile-opt-${role}`);
+                const check = btn?.querySelector(".profile-check");
+                if (!btn || !check) return;
+                if (role === currentProfile) {
+                    btn.className = "w-full p-2.5 rounded-xl text-left flex items-start justify-between gap-2 bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800/70 transition cursor-pointer";
+                    check.classList.remove("hidden");
+                } else {
+                    btn.className = "w-full p-2.5 rounded-xl text-left flex items-start justify-between gap-2 hover:bg-slate-100 dark:hover:bg-slate-800 border border-transparent transition cursor-pointer";
+                    check.classList.add("hidden");
+                }
+            });
+        }
+
+        function selectAuditorProfile(role) {
+            currentProfile = role;
+            syncProfileUI();
+            document.getElementById("profile-dropdown").classList.add("hidden");
+            showToast(`Perfil alterado para ${role}`);
+            if (activeFilter === 3) {
+                filterTableDisplay();
+            }
+        }
+
+        function getTimestamp() {
+            return new Date().toLocaleString("pt-BR");
+        }
+
+        function getCurrentAuditor() {
+            return currentProfile || "Auditor Jr.";
+        }
+
+        function escapeSqlStr(str) {
+            return String(str).replace(/'/g, "''");
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.toggle("dark");
+            syncThemeIcon(isDark);
+        }
+
+        function syncThemeIcon(isDark) {
+            const moon = document.getElementById("icon-moon");
+            const sun = document.getElementById("icon-sun");
+
+            if (isDark) {
+                moon.classList.remove("rotate-0", "scale-100", "opacity-100");
+                moon.classList.add("rotate-180", "scale-0", "opacity-0");
+                sun.classList.remove("-rotate-180", "scale-0", "opacity-0");
+                sun.classList.add("rotate-0", "scale-100", "opacity-100");
+            } else {
+                sun.classList.remove("rotate-0", "scale-100", "opacity-100");
+                sun.classList.add("-rotate-180", "scale-0", "opacity-0");
+                moon.classList.remove("rotate-180", "scale-0", "opacity-0");
+                moon.classList.add("rotate-0", "scale-100", "opacity-100");
+            }
+        }
+
+        async function initApp() {
+            syncProfileUI();
+            const SQL = await initSqlJs({
+                locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${file}`
+            });
+            window.SQL_ENGINE = SQL;
+
+            const savedBytes = localStorage.getItem(STORAGE_KEY);
+            if (savedBytes) {
+                try {
+                    const arr = Uint8Array.from(atob(savedBytes), c => c.charCodeAt(0));
+                    db = new SQL.Database(arr);
+                    document.getElementById("search-input").value = "";
+                    refreshAll();
+                    return;
+                } catch (_) {
+                    localStorage.removeItem(STORAGE_KEY);
+                }
+            }
+            restoreDatabase(true);
+        }
+
+        function saveToStorage() {
+            if (!db) return;
+            try {
+                const binary = db.export();
+                let str = "";
+                for (let i = 0; i < binary.length; i++) {
+                    str += String.fromCharCode(binary[i]);
+                }
+                localStorage.setItem(STORAGE_KEY, btoa(str));
+            } catch (_) {}
+        }
+
+        function downloadAuditReport() {
+            if (!db) return;
+            const total = db.exec("SELECT COALESCE(SUM(valor_cobrado), 0) FROM pedidos WHERE situacao = 'Pago'")[0].values[0][0];
+            const totalPedidos = db.exec("SELECT COUNT(*) FROM pedidos")[0].values[0][0];
+            const divData = db.exec(`
+                SELECT COUNT(*), COALESCE(SUM(ABS(p.valor_cobrado - (pr.preco_tabela * p.quantidade))), 0)
+                FROM pedidos p
+                JOIN produtos pr ON pr.id = p.produto_id
+                WHERE ROUND(p.valor_cobrado, 2) <> ROUND(pr.preco_tabela * p.quantidade, 2)
+            `)[0].values[0];
+            const qualidade = db.exec(`
+                SELECT COUNT(*) FROM pedidos p
+                LEFT JOIN clientes c ON c.id = p.cliente_id
+                LEFT JOIN produtos pr ON pr.id = p.produto_id
+                WHERE c.id IS NULL OR c.status = 'Inativo' OR p.valor_cobrado <= 0 OR p.quantidade < 1 OR TRIM(p.data) = '' OR pr.id IS NULL
+            `)[0].values[0][0];
+            const scorePct = totalPedidos > 0 ? Math.max(0, Math.round(((totalPedidos - qualidade) / totalPedidos) * 100)) : 100;
+            const recentLogs = db.exec("SELECT data_hora, auditor, pedido_id, acao, detalhe FROM logs_auditoria ORDER BY id DESC LIMIT 10")[0]?.values || [];
+
+            const lines = [
+                "====================================================",
+                "PARECER CONSOLIDADO DE AUDITORIA — PAINEL ERP SQL",
+                "====================================================",
+                `Emitido em: ${getTimestamp()}`,
+                `Perfil atuante: ${getCurrentAuditor()}`,
+                `Responsável técnico: Celso Francys`,
+                "",
+                "RESUMO EXECUTIVO",
+                `- Vendas pagas: ${total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`,
+                `- Pedidos com divergência: ${divData[0]} (${divData[1].toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} em risco)`,
+                `- Falhas de qualidade: ${qualidade} de ${totalPedidos} pedidos (${scorePct}% íntegros)`,
+                "",
+                "ÚLTIMOS REGISTROS DE AUDITORIA",
+                ...(recentLogs.length
+                    ? recentLogs.map(l => `[${l[0]}] ${l[1]} | Pedido #${l[2]} | ${l[3]} -> ${l[4]}`)
+                    : ["Nenhuma ação registrada na trilha de auditoria até o momento."])
+            ];
+
+            const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8;" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "parecer_auditoria_erp.txt";
+            link.click();
+            showToast("Parecer de auditoria (.txt) baixado");
+        }
+
+        function exportSnapshot() {
+            if (!db) return;
+            const binary = db.export();
+            let str = "";
+            for (let i = 0; i < binary.length; i++) {
+                str += String.fromCharCode(binary[i]);
+            }
+            const payload = {
+                app: "Painel de Auditoria ERP",
+                exportado_em: getTimestamp(),
+                sqlite_base64: btoa(str)
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "backup_auditoria_erp.json";
+            link.click();
+            showToast("Backup (.json) exportado");
+        }
+
+        function importSnapshot(event) {
+            const file = event.target.files[0];
+            if (!file || !window.SQL_ENGINE) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    const arr = Uint8Array.from(atob(data.sqlite_base64), c => c.charCodeAt(0));
+                    db = new window.SQL_ENGINE.Database(arr);
+                    saveToStorage();
+                    refreshAll();
+                    showToast("Backup importado com sucesso");
+                } catch (_) {
+                    showToast("Arquivo de backup inválido", "error");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = "";
+        }
+
+        function openDestructiveModal(actionType, title, desc, confirmLabel) {
+            pendingDestructiveAction = actionType;
+            document.getElementById("destructive-modal-title").textContent = title;
+            document.getElementById("destructive-modal-desc").textContent = desc;
+            document.getElementById("destructive-confirm-btn").textContent = confirmLabel;
+            document.getElementById("modal-confirm-destructive").classList.remove("hidden");
+        }
+
+        function closeDestructiveModal() {
+            pendingDestructiveAction = null;
+            document.getElementById("modal-confirm-destructive").classList.add("hidden");
+        }
+
+        function confirmDestructiveAction() {
+            const action = pendingDestructiveAction;
+            closeDestructiveModal();
+            if (action === "clearLogs") {
+                clearAuditLogs();
+            } else if (action === "restoreDb") {
+                restoreDatabase();
+            }
+        }
+
+        function requestClearAuditLogs() {
+            openDestructiveModal(
+                "clearLogs",
+                "Limpar Histórico de Auditoria",
+                "Todos os registros atuais da tabela logs_auditoria serão removidos. Deseja continuar?",
+                "Limpar Logs"
+            );
+        }
+
+        function requestRestoreDatabase() {
+            openDestructiveModal(
+                "restoreDb",
+                "Restaurar Banco Padrão",
+                "Isso descartará alterações e simulações locais e recarregará os dados iniciais de demonstração.",
+                "Restaurar Agora"
+            );
+        }
+
+        function clearAuditLogs() {
+            if (!db) return;
+            db.run("DELETE FROM logs_auditoria");
+            saveToStorage();
+            updateCards();
+            if (activeFilter === 5) selectView(5);
+            showToast("Histórico de auditoria limpo");
+        }
+
+        function restoreDatabase(silent = false) {
+            if (!window.SQL_ENGINE) return;
+            db = new window.SQL_ENGINE.Database();
+            db.run(initialSql);
+            saveToStorage();
+            document.getElementById("search-input").value = "";
+            document.getElementById("status-filter").value = "";
+            sortState = { colIndex: null, asc: true };
+            refreshAll();
+            if (!silent) showToast("Banco restaurado para o estado inicial");
+        }
+
+        function simulateErrorScenario() {
+            if (!db) return;
+            const nextId = db.exec("SELECT COALESCE(MAX(id), 100) + 1 FROM pedidos")[0].values[0][0];
+            const hoje = new Date().toLocaleDateString("pt-BR");
+            const ts = getTimestamp();
+            const auditor = getCurrentAuditor();
+
+            db.run(`INSERT INTO pedidos VALUES (${nextId}, 5, 1, '${hoje}', 1, 3150.00, 'Pago')`);
+            db.run(`INSERT INTO logs_auditoria (pedido_id, data_hora, auditor, acao, detalhe) VALUES (${nextId}, '${ts}', '${escapeSqlStr(auditor)}', 'SIMULACAO_ERRO', 'Cenário de teste: cliente Inativo + desconto 30% (R$ 4.500,00 -> R$ 3.150,00)')`);
+
+            saveToStorage();
+            updateCards();
+            renderChart();
+            selectView(0);
+            showToast(`Cenário de erro simulado no pedido #${nextId}`);
+        }
+
+        function refreshAll() {
+            updateCards();
+            renderChart();
+            renderButtons();
+            selectView(activeFilter);
+        }
+
+        function updateCards() {
+            const total = db.exec("SELECT COALESCE(SUM(valor_cobrado), 0) FROM pedidos WHERE situacao = 'Pago'")[0].values[0][0];
+            const totalPedidos = db.exec("SELECT COUNT(*) FROM pedidos")[0].values[0][0];
+            const divData = db.exec(`
+                SELECT COUNT(*), COALESCE(SUM(ABS(p.valor_cobrado - (pr.preco_tabela * p.quantidade))), 0)
+                FROM pedidos p
+                JOIN produtos pr ON pr.id = p.produto_id
+                WHERE ROUND(p.valor_cobrado, 2) <> ROUND(pr.preco_tabela * p.quantidade, 2)
+            `)[0].values[0];
+            const erros = divData[0];
+            const valorRisco = divData[1];
+
+            const qualidade = db.exec(`
+                SELECT COUNT(*) FROM pedidos p
+                LEFT JOIN clientes c ON c.id = p.cliente_id
+                LEFT JOIN produtos pr ON pr.id = p.produto_id
+                WHERE c.id IS NULL OR c.status = 'Inativo' OR p.valor_cobrado <= 0 OR p.quantidade < 1 OR TRIM(p.data) = '' OR pr.id IS NULL
+            `)[0].values[0][0];
+            const logs = db.exec("SELECT COUNT(*) FROM logs_auditoria")[0].values[0][0];
+
+            const scorePct = totalPedidos > 0
+                ? Math.max(0, Math.round(((totalPedidos - qualidade) / totalPedidos) * 100))
+                : 100;
+
+            document.getElementById("card-total").textContent = total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+            document.getElementById("card-erros").textContent = `${erros} pedidos`;
+            document.getElementById("card-valor-risco").textContent = `${valorRisco.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} em risco`;
+            document.getElementById("card-qualidade").textContent = `${qualidade} falhas`;
+            document.getElementById("card-health-score").textContent = `${scorePct}% íntegros (${totalPedidos - qualidade}/${totalPedidos})`;
+            document.getElementById("card-logs").textContent = `${logs} ações`;
+        }
+
+        function toggleChartMenu(event) {
+            event.stopPropagation();
+            const menu = document.getElementById("chart-filter-menu");
+            const wasHidden = menu.classList.contains("hidden");
+            closeAllPopovers();
+            if (wasHidden) menu.classList.remove("hidden");
+        }
+
+        function selectChartType(type) {
+            chartType = type;
+
+            ["bar", "pie", "donut"].forEach(t => {
+                const opt = document.getElementById(`menu-opt-${t}`);
+                const dot = opt.querySelector(".check-dot");
+                if (t === type) {
+                    opt.className = "w-full px-2.5 py-2 rounded-lg text-left flex items-center justify-between bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-semibold cursor-pointer";
+                    dot.classList.remove("hidden");
+                } else {
+                    opt.className = "w-full px-2.5 py-2 rounded-lg text-left flex items-center justify-between hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer";
+                    dot.classList.add("hidden");
+                }
+            });
+
+            document.getElementById("chart-filter-menu").classList.add("hidden");
+            renderChart();
+        }
+
+        function updateChartHoverInfo(label, valueText, pctText) {
+            const info = document.getElementById("chart-hover-info");
+            info.textContent = `${label}: ${valueText} (${pctText})`;
+        }
+
+        function renderChart() {
+            const container = document.getElementById("chart-container");
+            const metric = document.getElementById("chart-metric").value;
+            const infoEl = document.getElementById("chart-hover-info");
+
+            const query = metric === "status"
+                ? `SELECT situacao AS rotulo, COUNT(*) AS total FROM pedidos GROUP BY situacao ORDER BY total DESC`
+                : `SELECT c.nome AS rotulo, SUM(p.valor_cobrado) AS total
+                   FROM clientes c
+                   JOIN pedidos p ON p.cliente_id = c.id
+                   WHERE p.situacao = 'Pago' AND p.valor_cobrado > 0
+                   GROUP BY c.id, c.nome
+                   ORDER BY total DESC`;
+
+            const rows = db.exec(query)[0]?.values || [];
+
+            if (!rows.length) {
+                infoEl.textContent = "Sem dados para exibir";
+                container.innerHTML = `<p class="text-xs text-slate-400 py-6 text-center">Sem registros disponíveis.</p>`;
+                return;
+            }
+
+            const totalSum = rows.reduce((acc, r) => acc + r[1], 0);
+            const fmtVal = v => metric === "status"
+                ? `${v} pedido${v === 1 ? "" : "s"}`
+                : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+            infoEl.textContent = metric === "status"
+                ? `Total: ${totalSum} pedidos • Passe o cursor`
+                : `Total pago: ${fmtVal(totalSum)} • Passe o cursor`;
+
+            if (chartType === "bar") {
+                const maxVal = Math.max(...rows.map(r => r[1]), 1);
+                container.innerHTML = `<div class="space-y-3">` + rows.map(([nome, valor], i) => {
+                    const pct = Math.max(8, Math.round((valor / maxVal) * 100));
+                    const sharePct = ((valor / totalSum) * 100).toFixed(1) + "%";
+                    const color = chartColors[i % chartColors.length];
+                    const safeName = nome.replace(/'/g, "\\'");
+                    const safeVal = fmtVal(valor).replace(/'/g, "\\'");
+                    return `
+                        <div onmouseenter="updateChartHoverInfo('${safeName}', '${safeVal}', '${sharePct}')">
+                            <div class="flex justify-between text-xs mb-1 gap-2">
+                                <span class="font-medium text-slate-700 dark:text-slate-300 truncate">${nome}</span>
+                                <span class="font-bold text-slate-900 dark:text-white shrink-0">${fmtVal(valor)}</span>
+                            </div>
+                            <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background-color: ${color};"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join("") + `</div>`;
+                return;
+            }
+
+            const size = 176;
+            const cx = size / 2;
+            const cy = size / 2;
+            const r = 74;
+            let cumulativeAngle = -Math.PI / 2;
+
+            const slices = rows.map(([nome, valor], i) => {
+                const fraction = valor / totalSum;
+                const angle = fraction * Math.PI * 2;
+                const startAngle = cumulativeAngle;
+                const endAngle = cumulativeAngle + angle;
+                cumulativeAngle = endAngle;
+
+                const x1 = cx + r * Math.cos(startAngle);
+                const y1 = cy + r * Math.sin(startAngle);
+                const x2 = cx + r * Math.cos(endAngle);
+                const y2 = cy + r * Math.sin(endAngle);
+                const largeArcFlag = angle > Math.PI ? 1 : 0;
+                const color = chartColors[i % chartColors.length];
+                const pctText = (fraction * 100).toFixed(1) + "%";
+                const safeName = nome.replace(/'/g, "\\'");
+                const safeVal = fmtVal(valor).replace(/'/g, "\\'");
+                const hoverAttrs = `onmouseenter="updateChartHoverInfo('${safeName}', '${safeVal}', '${pctText}')"`;
+
+                if (rows.length === 1) {
+                    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" ${hoverAttrs} class="cursor-pointer" />`;
+                }
+
+                const d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArcFlag} 1 ${x2} ${y2} Z`;
+                return `<path d="${d}" fill="${color}" ${hoverAttrs} class="transition-opacity hover:opacity-85 cursor-pointer" />`;
+            }).join("");
+
+            const centerLabel = metric === "status" ? `${totalSum} ped.` : `${(totalSum / 1000).toFixed(1)}k`;
+            const donutHole = chartType === "donut"
+                ? `<circle cx="${cx}" cy="${cy}" r="42" class="fill-white dark:fill-slate-900 pointer-events-none" />
+                   <text x="${cx}" y="${cy - 3}" text-anchor="middle" class="fill-slate-400 text-[9px] font-semibold uppercase pointer-events-none">Total</text>
+                   <text x="${cx}" y="${cy + 12}" text-anchor="middle" class="fill-slate-900 dark:fill-white text-[11px] font-extrabold pointer-events-none">${centerLabel}</text>`
+                : "";
+
+            const legend = rows.map(([nome, valor], i) => {
+                const pctText = ((valor / totalSum) * 100).toFixed(1) + "%";
+                const color = chartColors[i % chartColors.length];
+                const safeName = nome.replace(/'/g, "\\'");
+                const safeVal = fmtVal(valor).replace(/'/g, "\\'");
+                return `
+                    <div onmouseenter="updateChartHoverInfo('${safeName}', '${safeVal}', '${pctText}')"
+                         class="flex items-center justify-between text-xs gap-2 rounded-lg px-1.5 py-0.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${color};"></span>
+                            <span class="text-slate-700 dark:text-slate-300 truncate">${nome}</span>
+                        </div>
+                        <span class="font-bold text-slate-900 dark:text-white shrink-0">${pctText}</span>
+                    </div>
+                `;
+            }).join("");
+
+            container.innerHTML = `
+                <div class="flex flex-col items-center gap-4">
+                    <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" class="overflow-visible">
+                        ${slices}
+                        ${donutHole}
+                    </svg>
+                    <div class="w-full space-y-1.5 pt-1">${legend}</div>
+                </div>
+            `;
+        }
+
+        function renderButtons() {
+            const box = document.getElementById("filter-buttons");
+            box.innerHTML = views.map((v, i) => `
+                <button onclick="selectView(${i})"
+                    class="text-left p-3 rounded-xl border transition cursor-pointer ${activeFilter === i
+                        ? 'bg-blue-50/90 dark:bg-blue-950/60 border-blue-500 ring-1 ring-blue-500'
+                        : 'bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700'}">
+                    <div class="text-xs font-bold text-slate-900 dark:text-white">${v.label}</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${v.desc}</div>
+                </button>
+            `).join("");
+        }
+
+        function selectView(index) {
+            activeFilter = index;
+            sortState = { colIndex: null, asc: true };
+            renderButtons();
+            const v = views[index];
+            currentActionMode = v.actionMode;
+            document.getElementById("table-title").textContent = v.title;
+            document.getElementById("table-subtitle").textContent = v.subtitle;
+            document.getElementById("sql-input").value = v.sql;
+
+            const statusSelect = document.getElementById("status-filter");
+            if (index === 3) {
+                statusSelect.classList.remove("hidden");
+            } else {
+                statusSelect.classList.add("hidden");
+                statusSelect.value = "";
+            }
+
+            runSql(v.sql);
+        }
+
+        function loadSampleSql(key) {
+            if (!sampleQueries[key]) return;
+            document.getElementById("sql-input").value = sampleQueries[key];
+            executeCustomSql();
+        }
+
+        function recordSqlHistory(sqlText) {
+            const trimmed = sqlText.trim();
+            if (!trimmed) return;
+            sqlHistory = [trimmed, ...sqlHistory.filter(q => q !== trimmed)].slice(0, 5);
+            const wrapper = document.getElementById("sql-history-wrapper");
+            const list = document.getElementById("sql-history-list");
+            wrapper.classList.remove("hidden");
+            list.innerHTML = sqlHistory.map((q, i) => {
+                const label = q.replace(/\s+/g, " ").slice(0, 34) + (q.length > 34 ? "..." : "");
+                return `<button type="button" onclick="reuseSqlHistory(${i})" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-mono text-[10px] text-slate-600 dark:text-slate-300 cursor-pointer">${label}</button>`;
+            }).join("");
+        }
+
+        function reuseSqlHistory(index) {
+            const q = sqlHistory[index];
+            if (!q) return;
+            document.getElementById("sql-input").value = q;
+            executeCustomSql();
+        }
+
+        function runExplainPlan() {
+            const custom = document.getElementById("sql-input").value.trim();
+            if (!custom) return;
+            currentActionMode = "none";
+            sortState = { colIndex: null, asc: true };
+            document.getElementById("status-filter").classList.add("hidden");
+            document.getElementById("table-title").textContent = "Plano de Execução (EXPLAIN QUERY PLAN)";
+            document.getElementById("table-subtitle").textContent = "Mostra como o SQLite percorre as tabelas e se utiliza índices (SEARCH/SCAN).";
+            runSql(`EXPLAIN QUERY PLAN ${custom}`);
+        }
+
+        function executeCustomSql() {
+            const custom = document.getElementById("sql-input").value;
+            currentActionMode = "none";
+            sortState = { colIndex: null, asc: true };
+            document.getElementById("status-filter").classList.add("hidden");
+            document.getElementById("table-title").textContent = "Consulta Personalizada";
+            document.getElementById("table-subtitle").textContent = "Executada diretamente no banco SQL.";
+            recordSqlHistory(custom);
+            runSql(custom);
+            saveToStorage();
+            updateCards();
+            renderChart();
+        }
+
+        function openReasonModal(type, pedidoId) {
+            const auditor = getCurrentAuditor();
+
+            if (type === "cancel" && auditor === "Auditor Jr.") {
+                showToast('Alçada negada: o perfil "Auditor Jr." não tem permissão para estornar', "error");
+                return;
+            }
+
+            pendingAuditAction = { type, pedidoId };
+            const title = document.getElementById("reason-modal-title");
+            const desc = document.getElementById("reason-modal-desc");
+            const btn = document.getElementById("reason-confirm-btn");
+            const input = document.getElementById("reason-input");
+            const reassignBox = document.getElementById("reassign-field-wrapper");
+            input.value = "";
+            reassignBox.classList.add("hidden");
+
+            if (type === "fix") {
+                title.textContent = `Corrigir Valor — Pedido #${pedidoId}`;
+                desc.textContent = `Responsável: ${auditor}. Ajuste para o preço de tabela com comparativo Antes -> Depois.`;
+                btn.className = "px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer";
+                btn.textContent = "Aplicar Correção";
+            } else if (type === "reassign") {
+                title.textContent = `Reatribuir Cliente — Pedido #${pedidoId}`;
+                desc.textContent = `Responsável: ${auditor}. Selecione o cliente ativo e registre a justificativa.`;
+                reassignBox.classList.remove("hidden");
+                btn.className = "px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer";
+                btn.textContent = "Reatribuir Cliente";
+            } else {
+                title.textContent = `Estornar Pedido #${pedidoId}`;
+                desc.textContent = `Responsável: ${auditor}. Informe a justificativa do estorno (Pago -> Estornado).`;
+                btn.className = "px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer";
+                btn.textContent = "Confirmar Estorno";
+            }
+
+            document.getElementById("modal-audit-reason").classList.remove("hidden");
+            setTimeout(() => input.focus(), 50);
+        }
+
+        function setReasonPreset(text) {
+            document.getElementById("reason-input").value = text;
+        }
+
+        function closeReasonModal() {
+            pendingAuditAction = null;
+            document.getElementById("modal-audit-reason").classList.add("hidden");
+        }
+
+        function confirmPendingAuditAction() {
+            if (!pendingAuditAction) return;
+            const reason = document.getElementById("reason-input").value.trim() || "Não informado";
+            const { type, pedidoId } = pendingAuditAction;
+            const ts = getTimestamp();
+            const auditor = escapeSqlStr(getCurrentAuditor());
+
+            if (type === "fix") {
+                const row = db.exec(`
+                    SELECT p.valor_cobrado, ROUND(pr.preco_tabela * p.quantidade, 2)
+                    FROM pedidos p
+                    JOIN produtos pr ON pr.id = p.produto_id
+                    WHERE p.id = ${pedidoId}
+                `)[0]?.values[0];
+                if (row) {
+                    const [antes, depois] = row;
+                    db.run(`UPDATE pedidos SET valor_cobrado = ${depois} WHERE id = ${pedidoId}`);
+                    db.run(`INSERT INTO logs_auditoria (pedido_id, data_hora, auditor, acao, detalhe) VALUES (${pedidoId}, '${ts}', '${auditor}', 'CORRECAO_TABELA', '${escapeSqlStr(`Valor: R$ ${antes.toFixed(2)} -> R$ ${depois.toFixed(2)} | Motivo: ${reason}`)}')`);
+                    showToast(`Pedido #${pedidoId} ajustado para tabela`);
+                }
+            } else if (type === "reassign") {
+                const sel = document.getElementById("reassign-cliente");
+                const novoClienteId = parseInt(sel.value, 10);
+                const novoClienteNome = sel.options[sel.selectedIndex].text.split("—")[1]?.trim() || `ID ${novoClienteId}`;
+                const oldRow = db.exec(`SELECT cliente_id FROM pedidos WHERE id = ${pedidoId}`)[0]?.values[0];
+                const oldId = oldRow ? oldRow[0] : "NULL";
+                db.run(`UPDATE pedidos SET cliente_id = ${novoClienteId} WHERE id = ${pedidoId}`);
+                db.run(`INSERT INTO logs_auditoria (pedido_id, data_hora, auditor, acao, detalhe) VALUES (${pedidoId}, '${ts}', '${auditor}', 'REATRIBUICAO_CLIENTE', '${escapeSqlStr(`Cliente ID ${oldId} -> ${novoClienteNome} (ID ${novoClienteId}) | Motivo: ${reason}`)}')`);
+                showToast(`Pedido #${pedidoId} reatribuído a ${novoClienteNome}`);
+            } else if (type === "cancel") {
+                const oldSit = db.exec(`SELECT situacao FROM pedidos WHERE id = ${pedidoId}`)[0]?.values[0]?.[0] || "Pago";
+                db.run(`UPDATE pedidos SET situacao = 'Estornado' WHERE id = ${pedidoId}`);
+                db.run(`INSERT INTO logs_auditoria (pedido_id, data_hora, auditor, acao, detalhe) VALUES (${pedidoId}, '${ts}', '${auditor}', 'ESTORNO_PEDIDO', '${escapeSqlStr(`Situação: ${oldSit} -> Estornado | Motivo: ${reason}`)}')`);
+                showToast(`Pedido #${pedidoId} estornado`);
+            }
+
+            closeReasonModal();
+            saveToStorage();
+            updateCards();
+            renderChart();
+            selectView(activeFilter);
+        }
+
+        function openNewOrderModal() {
+            syncProductPrice();
+            document.getElementById("modal-order").classList.remove("hidden");
+        }
+
+        function closeNewOrderModal() {
+            document.getElementById("modal-order").classList.add("hidden");
+        }
+
+        function syncProductPrice() {
+            const select = document.getElementById("new-produto");
+            const price = parseFloat(select.options[select.selectedIndex].dataset.price) || 0;
+            const qtd = parseInt(document.getElementById("new-qtd").value, 10) || 1;
+            document.getElementById("new-cobrado").value = (price * qtd).toFixed(2);
+            updateOrderPreviewWarning();
+        }
+
+        function updateOrderPreviewWarning() {
+            const box = document.getElementById("order-preview-warning");
+            const clienteId = parseInt(document.getElementById("new-cliente").value, 10);
+            const select = document.getElementById("new-produto");
+            const price = parseFloat(select.options[select.selectedIndex].dataset.price) || 0;
+            const qtd = Math.max(1, parseInt(document.getElementById("new-qtd").value, 10) || 1);
+            const cobrado = parseFloat(document.getElementById("new-cobrado").value) || 0;
+            const esperado = price * qtd;
+
+            const alerts = [];
+            if (clienteId === 5) alerts.push("Cliente <strong>Inativo</strong>: o pedido entrará como falha de qualidade.");
+            if (clienteId === 99) alerts.push("Cliente <strong>inexistente (órfão)</strong>: será sinalizado pela auditoria.");
+            if (cobrado <= 0) alerts.push("Valor cobrado <strong>zerado ou negativo</strong>.");
+            else if (esperado > 0 && cobrado < esperado * 0.85) {
+                const descPct = ((1 - cobrado / esperado) * 100).toFixed(1);
+                alerts.push(`Desconto de <strong>${descPct}%</strong> (acima do limite de 15%).`);
+            }
+
+            if (alerts.length) {
+                box.innerHTML = "<strong>Alerta prévio:</strong> " + alerts.join(" ");
+                box.classList.remove("hidden");
+            } else {
+                box.classList.add("hidden");
+            }
+        }
+
+        function insertNewOrder() {
+            const clienteId = parseInt(document.getElementById("new-cliente").value, 10);
+            const produtoSelect = document.getElementById("new-produto");
+            const produtoId = parseInt(produtoSelect.value, 10);
+            const produtoNome = produtoSelect.options[produtoSelect.selectedIndex].text.split("—")[1]?.split("(")[0]?.trim() || "Produto";
+            const qtd = Math.max(1, parseInt(document.getElementById("new-qtd").value, 10) || 1);
+            const cobrado = Math.max(0, parseFloat(document.getElementById("new-cobrado").value) || 0);
+            const nextId = db.exec("SELECT COALESCE(MAX(id), 100) + 1 FROM pedidos")[0].values[0][0];
+            const hoje = new Date().toLocaleDateString("pt-BR");
+            const ts = getTimestamp();
+            const auditor = escapeSqlStr(getCurrentAuditor());
+
+            db.run(`INSERT INTO pedidos VALUES (${nextId}, ${clienteId}, ${produtoId}, '${hoje}', ${qtd}, ${cobrado}, 'Pago')`);
+            db.run(`INSERT INTO logs_auditoria (pedido_id, data_hora, auditor, acao, detalhe) VALUES (${nextId}, '${ts}', '${auditor}', 'NOVO_PEDIDO', '${escapeSqlStr(`Inserido ${qtd}x ${produtoNome} (R$ ${cobrado.toFixed(2)})`)}')`);
+
+            saveToStorage();
+            closeNewOrderModal();
+            updateCards();
+            renderChart();
+            selectView(activeFilter);
+            showToast(`Pedido #${nextId} registrado`);
+        }
+
+        function sortByColumn(colIdx) {
+            if (sortState.colIndex === colIdx) {
+                sortState.asc = !sortState.asc;
+            } else {
+                sortState.colIndex = colIdx;
+                sortState.asc = true;
+            }
+            filterTableDisplay();
+        }
+
+        function clearTableFilters() {
+            document.getElementById("search-input").value = "";
+            document.getElementById("status-filter").value = "";
+            sortState = { colIndex: null, asc: true };
+            filterTableDisplay();
+        }
+
+        function syncClearFiltersButton() {
+            const hasSearch = document.getElementById("search-input").value.trim().length > 0;
+            const hasStatus = document.getElementById("status-filter").value.length > 0;
+            const hasSort = sortState.colIndex !== null;
+            const btn = document.getElementById("btn-clear-filters");
+            btn.classList.toggle("hidden", !(hasSearch || hasStatus || hasSort));
+        }
+
+        function runSql(sqlText) {
+            const wrapper = document.getElementById("table-wrapper");
+            try {
+                const res = db.exec(sqlText);
+                if (!res.length) {
+                    currentCols = [];
+                    currentRows = [];
+                    syncClearFiltersButton();
+                    wrapper.innerHTML = `<div class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">Nenhum registro encontrado nesta visão.</div>`;
+                    return;
+                }
+
+                currentCols = res[0].columns;
+                currentRows = res[0].values;
+                filterTableDisplay();
+            } catch (err) {
+                wrapper.innerHTML = `<div class="p-6 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 font-mono">Erro SQL: ${err.message}</div>`;
+            }
+        }
+
+        function filterTableDisplay() {
+            syncClearFiltersButton();
+            const term = document.getElementById("search-input").value.toLowerCase().trim();
+            const statusTerm = document.getElementById("status-filter").value;
+
+            let filtered = [...currentRows];
+            if (statusTerm) {
+                filtered = filtered.filter(row => String(row[row.length - 1]) === statusTerm);
+            }
+            if (term) {
+                filtered = filtered.filter(row =>
+                    row.some(cell => String(cell).toLowerCase().includes(term))
+                );
+            }
+
+            if (sortState.colIndex !== null) {
+                const idx = sortState.colIndex;
+                const dir = sortState.asc ? 1 : -1;
+                filtered.sort((a, b) => {
+                    const va = a[idx];
+                    const vb = b[idx];
+                    if (typeof va === "number" && typeof vb === "number") {
+                        return (va - vb) * dir;
+                    }
+                    return String(va ?? "").localeCompare(String(vb ?? ""), "pt-BR", { numeric: true }) * dir;
+                });
+            }
+
+            renderTableRows(filtered);
+        }
+
+        function renderTableRows(rowsToRender) {
+            const wrapper = document.getElementById("table-wrapper");
+            if (!rowsToRender.length) {
+                wrapper.innerHTML = `<div class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">Nenhum registro corresponde ao filtro aplicado.</div>`;
+                return;
+            }
+
+            const hasAction = currentActionMode !== "none";
+            const canRefund = getCurrentAuditor() !== "Auditor Jr.";
+            const extraHeader = hasAction
+                ? `<th class="px-4 py-3 text-right text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">Ação</th>`
+                : "";
+
+            const headers = currentCols.map((c, idx) => {
+                const isSorted = sortState.colIndex === idx;
+                const arrow = isSorted ? (sortState.asc ? " ↑ ASC" : " ↓ DESC") : "";
+                const activeCls = isSorted
+                    ? "text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/30"
+                    : "text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400";
+                return `<th onclick="sortByColumn(${idx})" title="Clique para ordenar"
+                    class="px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider ${activeCls} bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 cursor-pointer select-none whitespace-nowrap transition">${c.replaceAll('_', ' ')}${arrow}</th>`;
+            }).join("") + extraHeader;
+
+            const rowsHtml = rowsToRender.map(row => {
+                const pedidoId = row[0];
+                const situacao = row[row.length - 1];
+                let actionCell = "";
+
+                if (currentActionMode === "fix") {
+                    actionCell = `
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <button onclick="openReasonModal('fix', ${pedidoId})" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">
+                                Corrigir
+                            </button>
+                        </td>`;
+                } else if (currentActionMode === "reassign") {
+                    actionCell = situacao === "Cliente inexistente"
+                        ? `<td class="px-4 py-3 text-right whitespace-nowrap">
+                               <button onclick="openReasonModal('reassign', ${pedidoId})" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
+                                   Reatribuir
+                               </button>
+                           </td>`
+                        : `<td class="px-4 py-3 text-right text-[11px] text-slate-400 whitespace-nowrap">—</td>`;
+                } else if (currentActionMode === "cancel") {
+                    if (situacao === "Pago") {
+                        actionCell = canRefund
+                            ? `<td class="px-4 py-3 text-right whitespace-nowrap">
+                                   <button onclick="openReasonModal('cancel', ${pedidoId})" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition cursor-pointer">
+                                       Estornar
+                                   </button>
+                               </td>`
+                            : `<td class="px-4 py-3 text-right whitespace-nowrap">
+                                   <button onclick="openReasonModal('cancel', ${pedidoId})" title="Requer Analista Fiscal ou Gestor ERP"
+                                       class="px-3 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold cursor-pointer">
+                                       Bloqueado
+                                   </button>
+                               </td>`;
+                    } else {
+                        actionCell = `<td class="px-4 py-3 text-right text-[11px] text-slate-400 whitespace-nowrap">—</td>`;
+                    }
+                }
+
+                return `
+                    <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800/80 transition">
+                        ${row.map((cell, idx) => formatCell(cell, currentCols[idx])).join("")}
+                        ${actionCell}
+                    </tr>
+                `;
+            }).join("");
+
+            wrapper.innerHTML = `
+                <table class="w-full border-collapse">
+                    <thead><tr>${headers}</tr></thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+            `;
+        }
+
+        function formatCell(value, colName) {
+            const col = colName.toLowerCase();
+            if (typeof value === "number" && (col.includes("valor") || col.includes("cobrado") || col.includes("tabela") || col.includes("total") || col.includes("diferenca"))) {
+                const formatted = value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+                const isDiff = col === "diferenca" && value !== 0;
+                const cls = isDiff ? "text-red-600 dark:text-red-400 font-bold" : "text-slate-800 dark:text-slate-200 font-medium";
+                return `<td class="px-4 py-3 text-xs ${cls} whitespace-nowrap">${formatted}</td>`;
+            }
+            if (value === "Pago" || value === "Ativo") {
+                return `<td class="px-4 py-3 text-xs whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">${value}</span></td>`;
+            }
+            if (value === "Estornado") {
+                return `<td class="px-4 py-3 text-xs whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full font-semibold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">${value}</span></td>`;
+            }
+            if (["Pendente", "Inativo", "Cliente inexistente", "Cliente inativo", "Valor zerado ou negativo", "Quantidade inválida", "Campo obrigatório vazio"].includes(value)) {
+                return `<td class="px-4 py-3 text-xs whitespace-nowrap"><span class="px-2.5 py-0.5 rounded-full font-semibold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">${value}</span></td>`;
+            }
+            return `<td class="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">${value}</td>`;
+        }
+
+        function toggleSqlBox() {
+            const box = document.getElementById("sql-drawer");
+            const btn = document.getElementById("btn-toggle-sql");
+            const isHidden = box.classList.contains("hidden");
+            box.classList.toggle("hidden");
+            btn.textContent = isHidden ? "Ocultar código SQL" : "Mostrar código SQL";
+        }
+
+        function copySqlCode() {
+            const sqlText = document.getElementById("sql-input").value;
+            navigator.clipboard.writeText(sqlText);
+            const btn = document.getElementById("btn-copy-sql");
+            btn.textContent = "✓ Copiado!";
+            showToast("Código SQL copiado");
+            setTimeout(() => btn.textContent = "📋 Copiar SQL", 1800);
+        }
+
+        function toggleSchemaBox() {
+            const box = document.getElementById("schema-drawer");
+            const btn = document.getElementById("btn-toggle-schema");
+            const isHidden = box.classList.contains("hidden");
+            box.classList.toggle("hidden");
+            btn.textContent = isHidden ? "Ocultar estrutura" : "Ver estrutura das tabelas";
+        }
+
+        function downloadCsv() {
+            if (!currentRows.length) return;
+            const csvContent = [
+                currentCols.join(";"),
+                ...currentRows.map(r => r.join(";"))
+            ].join("\n");
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "auditoria_erp.csv";
+            link.click();
+            showToast("CSV exportado com sucesso");
+        }
+
+        initApp();
+    </script>
+</body>
+</html>
